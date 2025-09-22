@@ -143,9 +143,9 @@ Be sure to use the above command to clone the code to the local, otherwise it wi
    source install/setup.bash
    ```
 
-## 4. Launch file and livox_ros_driver internal parameter configuration instructions
+## 3. Launch file and livox_ros_driver internal parameter configuration instructions
 
-### 4.1 Launch file configuration instructions
+### 3.1 Launch file configuration instructions
 
 All launch files of livox_ros_driver are in the "ws_livox/src/livox_ros_driver/launch" directory. Different launch files have different configuration parameter values and are used in different scenarios :
 
@@ -160,7 +160,7 @@ All launch files of livox_ros_driver are in the "ws_livox/src/livox_ros_driver/l
 | lvx_to_rosbag.launch      | Convert lvx file to rosbag file<br>Convert lvx files to rosbag files directly |
 | lvx_to_rosbag_rviz.launch | Convert lvx file to rosbag file<br>Read raw pointcloud data from lvx file and convert to pointcloud2 format for publishing |
 
-#### 4.2 Livox_ros_driver internal main parameter configuration instructions
+### 3.2 Livox_ros_driver internal main parameter configuration instructions
 
 All internal parameters of Livox_ros_driver are in the launch file. Below are detailed descriptions of the three commonly used parameters :
 
@@ -209,7 +209,7 @@ Customized Point Cloud (CustomPoint) format in the above customized data package
 
 &ensp;&ensp;&ensp;&ensp;Please refer to the pcl :: PointXYZI data structure in the point_types.hpp file of the PCL library.
 
-## 5. Configure LiDAR parameters
+## 4. Configure LiDAR parameters
 
 In the "ws_livox/src/livox_ros_driver/launch" path, there are two json files, livox_hub_config.json and livox_lidar_config.json.
 
@@ -281,9 +281,9 @@ HUB configuration parameter
 
 &ensp;&ensp;&ensp;&ensp;(2) The Hub itself supports compensation of LiDAR external parameters, and does not require livox_ros_driver to compensate.
 
-## 6. livox_ros_driver timestamp synchronization function
+## 5. livox_ros_driver timestamp synchronization function
 
-### 6.1 Hardware requirements
+### 5.1 Hardware requirements
 
 Prepare a GPS device to ensure that the GPS can output UTC time information in GPRMC/GNRMC format through the serial port or USB virtual serial port, and support PPS signal output; then connect the GPS serial port to the host running livox_ros_driver, and connect the GPS PPS signal line to LiDAR. For detailed connection instructions and more introduction to time stamp synchronization, please refer to the following links:
 
@@ -305,7 +305,7 @@ $GPRMC,092927.000,A,2235.9058,N,11400.0518,E,0.000,74.11,151216,,D*49
 $GPRMC,190430,A,4812.3038,S,07330.7690,W,3.7,3.8,090210,13.7,E,D*26
 ```
 
-### 6.2 Enable timestamp synchronization
+### 5.2 Enable timestamp synchronization
 
 livox_ros_driver only supports the timestamp synchronization function when connected to LiDAR. The timestamp related configuration item timesync_config is in the livox_lidar_config.json file. The detailed configuration content is shown in the table below :
 
