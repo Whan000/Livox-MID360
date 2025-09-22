@@ -1,7 +1,7 @@
 # Livox-MID360 Setup
 <p align="center">
   <img src="https://img.shields.io/badge/ROS2-Humble" alt="ROS Version">
-  <img src="https://img.shields.io/badge/Ubuntu-14.04%20%7C%2016.04%20%7C%2018.04-orange" alt="Ubuntu">
+  <img src="https://img.shields.io/badge/Ubuntu-22.04-orange" alt="Ubuntu">
   <img src="https://img.shields.io/badge/Platform-x86%20%7C%20ARM64-green" alt="Platform">
   <img src="https://img.shields.io/badge/License-MIT-brightgreen" alt="License">
 </p>
@@ -10,7 +10,11 @@
   <strong>A comprehensive guide for setting up and configuring the Livox MID-360 LiDAR with ROS</strong>
 </p>
 
-livox_ros_driver is a new ROS package, specially used to connect LiDAR products produced by Livox. The driver can be run under ubuntu 14.04/16.04/18.04 operating system with ROS environment (indigo, kinetic, melodic) installed. Tested hardware platforms that can run livox_ros_driver include: Intel x86 cpu platforms, and some ARM64 hardware platforms (such as nvida TX2 / Xavier, etc.).
+Livox ROS Driver 2 is the 2nd-generation driver package used to connect LiDAR products produced by Livox, applicable for ROS (noetic recommended) and ROS2 (foxy or humble recommended).
+
+  **Note :**
+
+  As a debugging tool, Livox ROS Driver is not recommended for mass production but limited to test scenarios. You should optimize the code based on the original source to meet your various needs.
 
 # 0. Version and Release History
 
@@ -81,12 +85,24 @@ For ROS installation, please refer to the ROS installation guide : [ROS installa
 
 ### 1.2 Livox-SDK Installation
 
-1. Download or clone [Livox-SDK](https://github.com/Whan000/Livox-MID360/blob/main/Livox-SDK) from Github to local computer;
+1. Download or clone [Livox-SDK](https://github.com/Whan000/Livox-MID360/blob/main/Livox-SDK) from Github to local computer.
 
 2. Install Basic Dependencies
     ```
     sudo apt update
     sudo apt install -y cmake build-essential nmap ethtool net-tools
+    ```
+
+3. Build SDK2
+    ```
+    cd ~/Livox-MID360/Livox-SDK2
+    mkdir build && cd build
+    cmake .. && make -j$(nproc)
+    sudo make install
+
+    # Verify installation
+    ls -la /usr/local/lib/liblivox_lidar_sdk*
+    ls -la /usr/local/include/livox_lidar*
     ```
 
 # 2. Network Configuration
@@ -147,18 +163,30 @@ Be sure to use the above command to clone the code to the local, otherwise it wi
 
 ### 3.1 Launch file configuration instructions
 
-All launch files of livox_ros_driver are in the "ws_livox/src/livox_ros_driver/launch" directory. Different launch files have different configuration parameter values and are used in different scenarios :
+Launch files of ROS are in the "ws_livox/src/livox_ros_driver2/launch_ROS1" directory and launch files of ROS2 are in the "ws_livox/src/livox_ros_driver2/launch_ROS2" directory. Different launch files have different configuration parameter values and are used in different scenarios:
 
 | launch file name          | Description                                                  |
 | ------------------------- | ------------------------------------------------------------ |
-| livox_lidar_rviz.launch   | Connect to Livox LiDAR device<br>Publish pointcloud2 format data<br>Autoload rviz |
-| livox_hub_rviz.launch     | Connect to Livox Hub device<br>Publish pointcloud2 format data<br>Autoload rviz |
-| livox_lidar.launch        | Connect to Livox LiDAR device<br>Publish pointcloud2 format data |
-| livox_hub.launch          | Connect to Livox LiDAR device<br>Publish pointcloud2 format data |
-| livox_lidar_msg.launch    | Connect to Livox LiDAR device<br>Publish livox customized pointcloud data |
-| livox_hub_msg.launch      | Connect to Livox Hub device<br>Publish livox customized pointcloud data |
-| lvx_to_rosbag.launch      | Convert lvx file to rosbag file<br>Convert lvx files to rosbag files directly |
-| lvx_to_rosbag_rviz.launch | Convert lvx file to rosbag file<br>Read raw pointcloud data from lvx file and convert to pointcloud2 format for publishing |
+| rviz_HAP.launch   | Connect to HAP LiDAR device<br>Publish pointcloud2 format  data<br>Autoload rviz |
+| msg_HAP.launch     | Connect to HAP LiDAR device<br>Publish livox customized pointcloud data|
+| rviz_MID360.launch        | Connect to MID360 LiDAR device<br>Publish pointcloud2 format data <br>Autoload rviz|
+| msg_MID360.launch          | Connect to MID360 LiDAR device<br>Publish livox customized pointcloud data |
+| rviz_mixed.launch    | Connect to HAP and MID360 LiDAR device<br>Publish pointcloud2 format data <br>Autoload rviz|
+| msg_mixed.launch      | Connect to HAP and MID360 LiDAR device<br>Publish livox customized pointcloud data |
+
+### 3.2 Livox ros driver 2 internal main parameter configuration instructions
+
+All internal parameters of Livox_ros_driver2 are in the launch file. Below are detailed descriptions of the three commonly used parameters :
+
+| Parameter    | Detailed description                                         | Default |
+| ------------ | ------------------------------------------------------------ | ------- |
+| publish_freq | Set the frequency of point cloud publish <br>Floating-point data type, recommended values 5.0, 10.0, 20.0, 50.0, etc. The maximum publish frequency is 100.0 Hz.| 10.0    |
+| multi_topic  | If the LiDAR device has an independent topic to publish pointcloud data<br>0 -- All LiDAR devices use the same topic to publish pointcloud data<br>1 -- Each LiDAR device has its own topic to publish point cloud data | 0       |
+| xfer_format  | Set pointcloud format<br>0 -- Livox pointcloud2(PointXYZRTLT) pointcloud format<br>1 -- Livox customized pointcloud format<br>2 -- Standard pointcloud2 (pcl :: PointXYZI) pointcloud format in the PCL library (just for ROS) | 0       |
+
+  **Note :**
+
+  Other parameters not mentioned in this table are not suggested to be changed unless fully understood.
 
 ### 3.2 Livox_ros_driver internal main parameter configuration instructions
 
@@ -209,111 +237,363 @@ Customized Point Cloud (CustomPoint) format in the above customized data package
 
 &ensp;&ensp;&ensp;&ensp;Please refer to the pcl :: PointXYZI data structure in the point_types.hpp file of the PCL library.
 
-## 4. Configure LiDAR parameters
+## 4. LiDAR config
 
-In the "ws_livox/src/livox_ros_driver/launch" path, there are two json files, livox_hub_config.json and livox_lidar_config.json.
+LiDAR Configurations (such as ip, port, data type... etc.) can be set via a json-style config file. Config files for single HAP, Mid360 and mixed-LiDARs are in the "config" folder. The parameter naming *'user_config_path'* in launch files indicates such json file path.
 
-1. When connecting directly to LiDAR, use the livox_lidar_config.json file to configure LiDAR parameters. Examples of file contents are as follows :
-
-    ```json
-    {
-    "lidar_config": [
-        {
-            "broadcast_code": "0TFDG3B006H2Z11",
-            "enable_connect": true,
-            "enable_fan": true,
-            "return_mode": 0,
-            "coordinate": 0,
-            "imu_rate": 1,
-            "extrinsic_parameter_source": 0
-        }
-    ]
-    }
-    ```
-
-&ensp;&ensp;&ensp;&ensp;The parameter attributes in the above json file are described in the following table :
-
-LiDAR configuration parameter
-| Parameter                  | Type    | Description                                                  | Default         |
-| :------------------------- | ------- | ------------------------------------------------------------ | --------------- |
-| broadcast_code             | String  | LiDAR broadcast code, 15 characters, consisting of a 14-character length serial number plus a character-length additional code | 0TFDG3B006H2Z11 |
-| enable_connect             | Boolean | Whether to connect to this LiDAR<br>true -- Connect this LiDAR<br>false --Do not connect this LiDAR | false           |
-| return_mode                | Int     | return mode<br>0 -- First single return mode<br>1 -- Strongest single return mode<br>2 -- Dual return mode | 0               |
-| coordinate                 | Int     | Coordinate<br>0 -- Cartesian<br>1 -- Spherical               | 0               |
-| imu_rate                   | Int     | Push frequency of IMU sensor data<br>0 -- stop push<br>1 -- 200 Hz<br>Others -- undefined, it will cause unpredictable behavior<br>Currently only Horizon supports this, MID serials do not support it | 0               |
-| extrinsic_parameter_source | Int     | Whether to enable extrinsic parameter automatic compensation<br>0 -- Disable automatic compensation of LiDAR external reference<br>1 -- Automatic compensation of LiDAR external reference | 0               |
-
-&ensp;&ensp;&ensp;&ensp;***Note :***
-
-&ensp;&ensp;&ensp;&ensp;When connecting multiple LiDAR, if you want to use the external parameter automatic compensation function, you must first use the livox viewer to calibrate the external parameters and save them to LiDAR.
-
-2. When connecting to the Hub, use livox_hub_config.json to configure the parameters of the Hub and LiDAR. Examples of file contents are as follows :
+1. Follow is a configuration example for HAP LiDAR (located in config/HAP_config.json):
 
 ```json
 {
-   "hub_config": {
-      "broadcast_code": "13UUG1R00400170",
-      "enable_connect": true,
-      "coordinate": 0
-   },
-   "lidar_config": [
-      {
-         "broadcast_code": "0TFDG3B006H2Z11",
-         "return_mode": 0,
-         "imu_rate": 1
+  "lidar_summary_info" : {
+    "lidar_type": 8  # protocol type index, please don't revise this value
+  },
+  "HAP": {
+    "device_type" : "HAP",
+    "lidar_ipaddr": "",
+    "lidar_net_info" : {
+      "cmd_data_port": 56000,  # command port
+      "push_msg_port": 0,
+      "point_data_port": 57000,
+      "imu_data_port": 58000,
+      "log_data_port": 59000
+    },
+    "host_net_info" : {
+      "cmd_data_ip" : "192.168.1.5",  # host ip (it can be revised)
+      "cmd_data_port": 56000,
+      "push_msg_ip": "",
+      "push_msg_port": 0,
+      "point_data_ip": "192.168.1.5",  # host ip
+      "point_data_port": 57000,
+      "imu_data_ip" : "192.168.1.5",  # host ip
+      "imu_data_port": 58000,
+      "log_data_ip" : "",
+      "log_data_port": 59000
+    }
+  },
+  "lidar_configs" : [
+    {
+      "ip" : "192.168.1.100",  # ip of the LiDAR you want to config
+      "pcl_data_type" : 1,
+      "pattern_mode" : 0,
+      "blind_spot_set" : 50,
+      "extrinsic_parameter" : {
+        "roll": 0.0,
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "x": 0,
+        "y": 0,
+        "z": 0
       }
-   ]
+    }
+  ]
 }
 ```
 
-&ensp;&ensp;&ensp;&ensp;The main difference between the content of Hub json configuration file and the content of the LiDAR json configuration file is that the Hub configuration item "hub_config" is added, and the related configuration content of the Hub is shown in the following table :
+The parameter attributes in the above json file are described in the following table :
 
-HUB configuration parameter
-| Parameter      | Type    | Description                                                  | Default         |
-| -------------- | ------- | ------------------------------------------------------------ | --------------- |
-| broadcast_code | String  | HUB broadcast code, 15 characters, consisting of a 14-character length serial number plus a character-length additional code | 13UUG1R00400170 |
-| enable_connect | Boolean | Whether to connect to this Hub<br>true -- Connecting to this Hub means that all LiDAR data connected to this Hub will be received<br>false -- Prohibition of connection to this Hub means that all LiDAR data connected to this Hub will not be received | false           |
-| coordinate     | Int     | Coordinate<br>0 -- Cartesian<br>1 -- Spherical             | 0               |
+**LiDAR configuration parameter**
+| Parameter                  | Type    | Description                                                  | Default         |
+| :------------------------- | ------- | ------------------------------------------------------------ | --------------- |
+| ip             | String  | Ip of the LiDAR you want to config | 192.168.1.100 |
+| pcl_data_type             | Int | Choose the resolution of the point cloud data to send<br>1 -- Cartesian coordinate data (32 bits)<br>2 -- Cartesian coordinate data (16 bits) <br>3 --Spherical coordinate data| 1           |
+| pattern_mode                | Int     | Space scan pattern<br>0 -- non-repeating scanning pattern mode<br>1 -- repeating scanning pattern mode <br>2 -- repeating scanning pattern mode (low scanning rate) | 0               |
+| blind_spot_set (Only for HAP LiDAR)                 | Int     | Set blind spot<br>Range from 50 cm to 200 cm               | 50               |
+| extrinsic_parameter |      | Set extrinsic parameter<br> The data types of "roll" "picth" "yaw" are float <br>  The data types of "x" "y" "z" are int<br>               |
 
-&ensp;&ensp;&ensp;&ensp;***Note :***
+For more infomation about the HAP config, please refer to:
+[HAP Config File Description](https://github.com/Livox-SDK/Livox-SDK2/wiki/hap-config-file-description)
 
-&ensp;&ensp;&ensp;&ensp;(1) The configuration parameters enable_connect and coordinate in the Hub configuration item "hub_config" are global and control the behavior of all LiDARs. Therefore, the LiDAR related configuration in the Hub json configuration file does not include these two contents.
+2. When connecting multiple LiDARs, add objects corresponding to different LiDARs to the "lidar_configs" array. Examples of mixed-LiDARs config file contents are as follows :
 
-&ensp;&ensp;&ensp;&ensp;(2) The Hub itself supports compensation of LiDAR external parameters, and does not require livox_ros_driver to compensate.
+```json
+{
+  "lidar_summary_info" : {
+    "lidar_type": 8  # protocol type index, please don't revise this value
+  },
+  "HAP": {
+    "lidar_net_info" : {  # HAP ports, please don't revise these values
+      "cmd_data_port": 56000,  # HAP command port
+      "push_msg_port": 0,
+      "point_data_port": 57000,
+      "imu_data_port": 58000,
+      "log_data_port": 59000
+    },
+    "host_net_info" : {
+      "cmd_data_ip" : "192.168.1.5",  # host ip
+      "cmd_data_port": 56000,
+      "push_msg_ip": "",
+      "push_msg_port": 0,
+      "point_data_ip": "192.168.1.5",  # host ip
+      "point_data_port": 57000,
+      "imu_data_ip" : "192.168.1.5",  # host ip
+      "imu_data_port": 58000,
+      "log_data_ip" : "",
+      "log_data_port": 59000
+    }
+  },
+  "MID360": {
+    "lidar_net_info" : {  # Mid360 ports, please don't revise these values
+      "cmd_data_port": 56100,  # Mid360 command port
+      "push_msg_port": 56200,
+      "point_data_port": 56300,
+      "imu_data_port": 56400,
+      "log_data_port": 56500
+    },
+    "host_net_info" : {
+      "cmd_data_ip" : "192.168.1.5",  # host ip
+      "cmd_data_port": 56101,
+      "push_msg_ip": "192.168.1.5",  # host ip
+      "push_msg_port": 56201,
+      "point_data_ip": "192.168.1.5",  # host ip
+      "point_data_port": 56301,
+      "imu_data_ip" : "192.168.1.5",  # host ip
+      "imu_data_port": 56401,
+      "log_data_ip" : "",
+      "log_data_port": 56501
+    }
+  },
+  "lidar_configs" : [
+    {
+      "ip" : "192.168.1.100",  # ip of the HAP you want to config
+      "pcl_data_type" : 1,
+      "pattern_mode" : 0,
+      "blind_spot_set" : 50,
+      "extrinsic_parameter" : {
+        "roll": 0.0,
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "ip" : "192.168.1.12",  # ip of the Mid360 you want to config
+      "pcl_data_type" : 1,
+      "pattern_mode" : 0,
+      "extrinsic_parameter" : {
+        "roll": 0.0,
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    }
+  ]
+}
+```
+3. when multiple nics on the host connect to multiple LiDARs, you need to add objects corresponding to different LiDARs to the lidar_configs array. Run different luanch files separately, and the following is an example of mixing lidar configuration file contents:
 
-## 5. livox_ros_driver timestamp synchronization function
+**MID360_config1:**
+```json
+{
+  "lidar_summary_info" : {
+    "lidar_type": 8  # protocol type index，please don't revise this value
+  },
+    "MID360": {
+        "lidar_net_info": {
+            "cmd_data_port": 56100, # command port
+            "push_msg_port": 56200, 
+            "point_data_port": 56300,
+            "imu_data_port": 56400,
+            "log_data_port": 56500
+        },
+        "host_net_info": [
+            {
+                "lidar_ip": ["192.168.1.100"], # Lidar ip
+                "host_ip": "192.168.1.5", # host ip
+                "cmd_data_port": 56101,
+                "push_msg_port": 56201,
+                "point_data_port": 56301,
+                "imu_data_port": 56401,
+                "log_data_port": 56501
+            }
+        ]
+    },
+    "lidar_configs": [
+        {
+            "ip": "192.168.1.100", # ip of the LiDAR you want to config
+            "pcl_data_type": 1,
+            "pattern_mode": 0,
+            "extrinsic_parameter": {
+                "roll": 0.0,
+                "pitch": 0.0,
+                "yaw": 0.0,
+                "x": 0,
+                "y": 0,
+                "z": 0
+            }
+        }
+    ]
+}
+```
+**MID360_config2:**
+```json
+{
+  "lidar_summary_info" : {
+    "lidar_type": 8  # protocol type index，please don't revise this value
+  },
+    "MID360": {
+        "lidar_net_info": {
+            "cmd_data_port": 56100, # command port
+            "push_msg_port": 56200, 
+            "point_data_port": 56300,
+            "imu_data_port": 56400,
+            "log_data_port": 56500
+        },
+        "host_net_info": [
+            {
+                "lidar_ip": ["192.168.2.100"], # Lidar ip
+                "host_ip": "192.168.2.5", # host ip
+                "cmd_data_port": 56101,
+                "push_msg_port": 56201,
+                "point_data_port": 56301,
+                "imu_data_port": 56401,
+                "log_data_port": 56501
+            }
+        ]
+    },
+    "lidar_configs": [
+        {
+            "ip": "192.168.2.100", # ip of the LiDAR you want to config
+            "pcl_data_type": 1,
+            "pattern_mode": 0,
+            "extrinsic_parameter": {
+                "roll": 0.0,
+                "pitch": 0.0,
+                "yaw": 0.0,
+                "x": 0,
+                "y": 0,
+                "z": 0
+            }
+        }
+    ]
+}
+```
+**Launch1:**
+```
+<launch>
+    <!--user configure parameters for ros start-->
+    <arg name="lvx_file_path" default="livox_test.lvx"/>
+    <arg name="bd_list" default="100000000000000"/>
+    <arg name="xfer_format" default="0"/>
+    <arg name="multi_topic" default="1"/>
+    <arg name="data_src" default="0"/>
+    <arg name="publish_freq" default="10.0"/>
+    <arg name="output_type" default="0"/>
+    <arg name="rviz_enable" default="true"/>
+    <arg name="rosbag_enable" default="false"/>
+    <arg name="cmdline_arg" default="$(arg bd_list)"/>
+    <arg name="msg_frame_id" default="livox_frame"/>
+    <arg name="lidar_bag" default="true"/>
+    <arg name="imu_bag" default="true"/>
+    <!--user configure parameters for ros end--> 
 
-### 5.1 Hardware requirements
+    <param name="xfer_format" value="$(arg xfer_format)"/>
+    <param name="multi_topic" value="$(arg multi_topic)"/>
+    <param name="data_src" value="$(arg data_src)"/>
+    <param name="publish_freq" type="double" value="$(arg publish_freq)"/>
+    <param name="output_data_type" value="$(arg output_type)"/>
+    <param name="cmdline_str" type="string" value="$(arg bd_list)"/>
+    <param name="cmdline_file_path" type="string" value="$(arg lvx_file_path)"/>
+    <param name="user_config_path" type="string" value="$(find livox_ros_driver2)/config/MID360_config1.json"/> # Mid360 MID360_config1 name
+    <param name="frame_id" type="string" value="$(arg msg_frame_id)"/>
+    <param name="enable_lidar_bag" type="bool" value="$(arg lidar_bag)"/>
+    <param name="enable_imu_bag" type="bool" value="$(arg imu_bag)"/>
 
-Prepare a GPS device to ensure that the GPS can output UTC time information in GPRMC/GNRMC format through the serial port or USB virtual serial port, and support PPS signal output; then connect the GPS serial port to the host running livox_ros_driver, and connect the GPS PPS signal line to LiDAR. For detailed connection instructions and more introduction to time stamp synchronization, please refer to the following links:
+    <node name="livox_lidar_publisher1" pkg="livox_ros_driver2"
+          type="livox_ros_driver2_node" required="true"
+          output="screen" args="$(arg cmdline_arg)"/>
 
-[Timestamp synchronization](https://github.com/Livox-SDK/Livox-SDK/wiki/Timestamp-Synchronization)
+    <group if="$(arg rviz_enable)">
+        <node name="livox_rviz" pkg="rviz" type="rviz" respawn="true"
+                args="-d $(find livox_ros_driver2)/config/display_point_cloud_ROS1.rviz"/>
+    </group>
 
-&ensp;&ensp;&ensp;&ensp;***Note :***
+    <group if="$(arg rosbag_enable)">
+        <node pkg="rosbag" type="record" name="record" output="screen"
+                args="-a"/>
+    </group>
 
-&ensp;&ensp;&ensp;&ensp;(1) The time stamp synchronization function of livox_ros_driver is based on the LidarSetUtcSyncTime interface of Livox-SDK, and only supports GPS synchronization, which is one of many synchronization methods of livox devices.
+</launch>
+```
+**Launch2:**
+```
+<launch>
+    <!--user configure parameters for ros start-->
+    <arg name="lvx_file_path" default="livox_test.lvx"/>
+    <arg name="bd_list" default="100000000000000"/>
+    <arg name="xfer_format" default="0"/>
+    <arg name="multi_topic" default="1"/>
+    <arg name="data_src" default="0"/>
+    <arg name="publish_freq" default="10.0"/>
+    <arg name="output_type" default="0"/>
+    <arg name="rviz_enable" default="true"/>
+    <arg name="rosbag_enable" default="false"/>
+    <arg name="cmdline_arg" default="$(arg bd_list)"/>
+    <arg name="msg_frame_id" default="livox_frame"/>
+    <arg name="lidar_bag" default="true"/>
+    <arg name="imu_bag" default="true"/>
+    <!--user configure parameters for ros end--> 
 
-&ensp;&ensp;&ensp;&ensp;(2) Be sure to set the output frequency of GPRMC/GNRMC time information of GPS to 1Hz, other frequencies are not recommended.
+    <param name="xfer_format" value="$(arg xfer_format)"/>
+    <param name="multi_topic" value="$(arg multi_topic)"/>
+    <param name="data_src" value="$(arg data_src)"/>
+    <param name="publish_freq" type="double" value="$(arg publish_freq)"/>
+    <param name="output_data_type" value="$(arg output_type)"/>
+    <param name="cmdline_str" type="string" value="$(arg bd_list)"/>
+    <param name="cmdline_file_path" type="string" value="$(arg lvx_file_path)"/>
+    <param name="user_config_path" type="string" value="$(find livox_ros_driver2)/config/MID360_config2.json"/> # Mid360 MID360_config2 name
+    <param name="frame_id" type="string" value="$(arg msg_frame_id)"/>
+    <param name="enable_lidar_bag" type="bool" value="$(arg lidar_bag)"/>
+    <param name="enable_imu_bag" type="bool" value="$(arg imu_bag)"/>
 
-&ensp;&ensp;&ensp;&ensp;(3) Examples of GPRMC/GNRMC format strings are as follows :
+    <node name="livox_lidar_publisher2" pkg="livox_ros_driver2"
+          type="livox_ros_driver2_node" required="true"
+          output="screen" args="$(arg cmdline_arg)"/>
 
-```bash
-$GNRMC,143909.00,A,5107.0020216,N,11402.3294835,W,0.036,348.3,210307,0.0,E,A*31
-$GNRMC,021225.00,A,3016.60101,N,12007.84214,E,0.011,,260420,,,A*67
-$GPRMC,010101.130,A,3606.6834,N,12021.7778,E,0.0,238.3,010807,,,A*6C
-$GPRMC,092927.000,A,2235.9058,N,11400.0518,E,0.000,74.11,151216,,D*49
-$GPRMC,190430,A,4812.3038,S,07330.7690,W,3.7,3.8,090210,13.7,E,D*26
+    <group if="$(arg rviz_enable)">
+        <node name="livox_rviz" pkg="rviz" type="rviz" respawn="true"
+                args="-d $(find livox_ros_driver2)/config/display_point_cloud_ROS1.rviz"/>
+    </group>
+
+    <group if="$(arg rosbag_enable)">
+        <node pkg="rosbag" type="record" name="record" output="screen"
+                args="-a"/>
+    </group>
+
+</launch>
+
 ```
 
-### 5.2 Enable timestamp synchronization
+## 5. Supported LiDAR list
 
-livox_ros_driver only supports the timestamp synchronization function when connected to LiDAR. The timestamp related configuration item timesync_config is in the livox_lidar_config.json file. The detailed configuration content is shown in the table below :
+* HAP
+* Mid360
+* (more types are comming soon...)
 
-Timestamp synchronization function configuration instructions
-| Parameter        | Type     | Description                                                  | Default        |
-| ---------------- | -------- | ------------------------------------------------------------ | -------------- |
-| enable_timesync  | Boolean  | Whether to enable the timestamp synchronization <br>true -- Enable timestamp synchronization<br>false -- Disable timestamp synchronization | false          |
-| device_name      | String | Name of the serial device to be connected, take "/dev/ttyUSB0" as an example, indicating that the device sending timestamp information to livox_ros_driver is ttyUSB0 | "/dev/ttyUSB0" |
-| comm_device_type | Int      | Type of device sending timestamp information<br>0 -- Serial port or USB virtual serial port device<br>other -- not support | 0              |
-| baudrate_index   | Int      | Baud rate of serial device<br>0 -- 2400 <br>1 -- 4800 <br>2 -- 9600 <br>3 -- 19200 <br>4 -- 38400 <br>5 -- 57600 <br>6 -- 115200 <br>7 -- 230400 <br>8 -- 460800 <br>9 -- 500000 <br>10 -- 576000 <br>11 -- 921600 | 2              |
-| parity_index     | Int      | parity type<br>0 -- 8bits data without parity<br>1 -- 7bits data 1bit even parity<br>2 -- 7bits data 1bit odd parity<br>3 -- 7bits data 1bit 0, without parity | 0              |
+## 6. FAQ
+
+### 6.1 launch with "livox_lidar_rviz_HAP.launch" but no point cloud display on the grid?
+
+Please check the "Global Options - Fixed Frame" field in the RViz "Display" pannel. Set the field value to "livox_frame" and check the "PointCloud2" option in the pannel.
+
+### 6.2 launch with command "ros2 launch livox_lidar_rviz_HAP_launch.py" but cannot open shared object file "liblivox_sdk_shared.so" ?
+
+Please add '/usr/local/lib' to the env LD_LIBRARY_PATH.
+
+* If you want to add to current terminal:
+
+  ```shell
+  export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:/usr/local/lib
+  ```
+
+* If you want to add to current user:
+
+  ```shell
+  vim ~/.bashrc
+  export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:/usr/local/lib
+  source ~/.bashrc
+  ```
